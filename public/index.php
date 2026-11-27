@@ -11,9 +11,49 @@ declare(strict_types=1);
  *   - escape all output with htmlspecialchars
  */
 
+error_reporting(E_ALL);
+
 require_once __DIR__ . '/../src/validate.php';
 
-// TODO: implement the form handling here.
+function e(string $s): string
+{
+    return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+}
+
+$values = ['name' => '', 'email' => '', 'message' => ''];
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    foreach ($values as $field => $_) {
+        $raw = $_POST[$field] ?? '';
+        $values[$field] = is_string($raw) ? trim($raw) : '';
+    }
+
+    if (!validate_required($values['name'])) {
+        $errors['name'] = 'Name is required.';
+    } elseif (!validate_length($values['name'], 2, 60)) {
+        $errors['name'] = 'Name must be between 2 and 60 characters.';
+    }
+
+    if (!validate_required($values['email'])) {
+        $errors['email'] = 'Email is required.';
+    } elseif (!validate_email($values['email'])) {
+        $errors['email'] = 'Please enter a valid email address.';
+    }
+
+    if (!validate_required($values['message'])) {
+        $errors['message'] = 'Message is required.';
+    } elseif (!validate_length($values['message'], 10, 1000)) {
+        $errors['message'] = 'Message must be between 10 and 1000 characters.';
+    }
+
+    if (count($errors) === 0) {
+        header('Location: index.php?success=1', true, 303);
+        exit;
+    }
+}
+
+$success = isset($_GET['success']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,11 +63,39 @@ require_once __DIR__ . '/../src/validate.php';
 </head>
 <body>
   <h1>Contact Us</h1>
-  <!-- TODO: render the form, inline errors, and repopulated values -->
-  <form method="post" action="index.php">
-    <label>Name <input type="text" name="name"></label><br>
-    <label>Email <input type="email" name="email"></label><br>
-    <label>Message <textarea name="message"></textarea></label><br>
+
+  <?php if ($success): ?>
+    <p style="color: green;">Thank you! Your message has been sent.</p>
+  <?php endif; ?>
+
+  <form method="post" action="index.php" novalidate>
+    <p>
+      <label>Name
+        <input type="text" name="name" value="<?= e($values['name']) ?>">
+      </label>
+      <?php if (isset($errors['name'])): ?>
+        <br><span style="color: red;"><?= e($errors['name']) ?></span>
+      <?php endif; ?>
+    </p>
+
+    <p>
+      <label>Email
+        <input type="email" name="email" value="<?= e($values['email']) ?>">
+      </label>
+      <?php if (isset($errors['email'])): ?>
+        <br><span style="color: red;"><?= e($errors['email']) ?></span>
+      <?php endif; ?>
+    </p>
+
+    <p>
+      <label>Message
+        <textarea name="message"><?= e($values['message']) ?></textarea>
+      </label>
+      <?php if (isset($errors['message'])): ?>
+        <br><span style="color: red;"><?= e($errors['message']) ?></span>
+      <?php endif; ?>
+    </p>
+
     <button type="submit">Send</button>
   </form>
 </body>
